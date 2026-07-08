@@ -106,10 +106,10 @@ public class DgftEnquiryJob implements Job {
             List<DgftOrmMessageDetail> details =
                     detailRepo.findByDgftOrmMessageMasterId(master.getId());
 
-            for (DgftOrmMessageDetail detail : details) {
-                List<DgftOrmMaster> ormRecords =
-                        ormMasterRepo.findByBankUniqueTransactionId(master.getUniqueTxId());
+            List<DgftOrmMaster> ormRecords =
+                    ormMasterRepo.findByBankUniqueTransactionId(master.getUniqueTxId());
 
+            for (DgftOrmMessageDetail detail : details) {
                 DgftOrmMaster orm = ormRecords.stream()
                         .filter(o -> o.getOrmNumber().equals(detail.getOrmNumber()))
                         .findFirst()
