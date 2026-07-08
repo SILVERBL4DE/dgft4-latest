@@ -10,6 +10,8 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
+import org.springframework.http.MediaType;
+import org.springframework.web.multipart.MultipartFile;
 import java.util.List;
 
 @RestController
@@ -32,11 +34,22 @@ public class OrmMasterController {
         return ResponseEntity.ok(ormMapper.toResponseVO(ormMasterService.getRecordById(id)));
     }
 
-    @DeleteMapping("/{id}/cancel")
+    @PostMapping("/{id}/cancel")
     @PreAuthorize("@ormSecurity.canModify(#id)")
-    public ResponseEntity<Void> cancelRecord(@PathVariable String id) {
-        ormMasterService.deleteRecord(id);
-        return ResponseEntity.noContent().build();
+    public ResponseEntity<Void> cancelRecord(
+            @PathVariable String id,
+            @RequestParam(value = "workflow", defaultValue = "false") boolean workflow) {
+        ormMasterService.cancelRecord(id, workflow);
+        return ResponseEntity.ok().build();
+    }
+
+    @PostMapping(value = "/bulk-cancel", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @PreAuthorize("hasAnyRole('ADMIN', 'MAKER')")
+    public ResponseEntity<String> bulkCancelOrms(
+            @RequestParam("file") MultipartFile file,
+            @RequestParam(value = "workflow", defaultValue = "false") boolean workflow) {
+        String result = ormMasterService.processBulkCancellation(file, workflow);
+        return ResponseEntity.ok(result);
     }
 
     @PostMapping

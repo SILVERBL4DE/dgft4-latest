@@ -10,4 +10,5 @@ public interface DgftOrmMasterRepository extends JpaRepository<DgftOrmMaster, St
     List<DgftOrmMaster> findByStatusAndDgftStatus(String status, String dgftStatus);
     List<DgftOrmMaster> findTop20ByDgftStatusOrderByAddedDateAsc(String dgftStatus);
     List<DgftOrmMaster> findByBankUniqueTransactionId(String bankUniqueTransactionId);
+    java.util.Optional<DgftOrmMaster> findByOrmNumber(String ormNumber);
 }
