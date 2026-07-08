@@ -85,10 +85,15 @@ public class DgftOrmPushJob implements Job {
             details.add(detail);
 
             orm.setFlag("P");
-            orm.setStatus("ACTIVE");
-            orm.setDgftFlag("F");
             orm.setDgftStatus("Request initiated");
             orm.setBankUniqueTransactionId(uniqueTxId);
+
+            if ("CANCELLED".equals(orm.getStatus())) {
+                orm.setDgftFlag("C");
+            } else {
+                orm.setStatus("ACTIVE");
+                orm.setDgftFlag("F");
+            }
         }
 
         messageDetailRepository.saveAll(details);
