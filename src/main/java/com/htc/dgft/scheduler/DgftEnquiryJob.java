@@ -86,10 +86,15 @@ public class DgftEnquiryJob implements Job {
             if (needsUpdate) {
                 for (DgftOrmMaster orm : ormRecords) {
                     orm.setFlag("P");
-                    orm.setStatus("ACTIVE");
-                    orm.setDgftFlag("F");
                     orm.setDgftStatus("VALIDATED");
                     orm.setMasterDetailStatus("MSG_PUSH_SUCCESS");
+
+                    if ("CANCELLED".equals(orm.getStatus())) {
+                        orm.setDgftFlag("C");
+                    } else {
+                        orm.setStatus("ACTIVE");
+                        orm.setDgftFlag("F");
+                    }
                 }
 
                 ormMasterRepo.saveAll(ormRecords);
