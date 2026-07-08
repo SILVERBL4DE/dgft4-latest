@@ -26,4 +26,37 @@ public class QuartzTriggerController {
             return ResponseEntity.internalServerError().body("Error triggering job: " + e.getMessage());
         }
     }
+
+    @PostMapping("/trigger/api-push")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<String> triggerApiPushJob() {
+        try {
+            scheduler.triggerJob(new JobKey("dgftApiPushJob", "dgftGroup"));
+            return ResponseEntity.ok("Quartz DgftApiPushJob triggered successfully");
+        } catch (Exception e) {
+            return ResponseEntity.internalServerError().body("Error triggering job: " + e.getMessage());
+        }
+    }
+
+    @PostMapping("/trigger/enquiry")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<String> triggerEnquiryJob() {
+        try {
+            scheduler.triggerJob(new JobKey("dgftEnquiryJob", "dgftGroup"));
+            return ResponseEntity.ok("Quartz DgftEnquiryJob triggered successfully");
+        } catch (Exception e) {
+            return ResponseEntity.internalServerError().body("Error triggering job: " + e.getMessage());
+        }
+    }
+
+    @PostMapping("/trigger/processed-status")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<String> triggerProcessedStatusJob() {
+        try {
+            scheduler.triggerJob(new JobKey("dgftProcessedStatusJob", "dgftGroup"));
+            return ResponseEntity.ok("Quartz DgftProcessedStatusJob triggered successfully");
+        } catch (Exception e) {
+            return ResponseEntity.internalServerError().body("Error triggering job: " + e.getMessage());
+        }
+    }
 }

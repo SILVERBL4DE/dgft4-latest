@@ -2,7 +2,9 @@ package com.htc.dgft.scheduler;
 
 import com.htc.dgft.entity.DgftOrmMaster;
 import com.htc.dgft.entity.DgftOrmMessageMaster;
+import com.htc.dgft.entity.DgftOrmMessageDetail;
 import com.htc.dgft.repository.DgftOrmMasterRepository;
+import com.htc.dgft.repository.DgftOrmMessageDetailRepository;
 import com.htc.dgft.repository.DgftOrmMessageMasterRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -12,6 +14,7 @@ import org.quartz.JobExecutionException;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -39,6 +42,7 @@ public class DgftEnquiryJob implements Job {
 
     private final DgftOrmMessageMasterRepository messageMasterRepo;
     private final DgftOrmMasterRepository ormMasterRepo;
+    private final DgftOrmMessageDetailRepository detailRepo;
 
     @Override
     @Transactional
@@ -76,16 +80,66 @@ public class DgftEnquiryJob implements Job {
             List<DgftOrmMaster> ormRecords =
                     ormMasterRepo.findByBankUniqueTransactionId(master.getUniqueTxId());
 
-            for (DgftOrmMaster orm : ormRecords) {
-                orm.setFlag("P");
-                orm.setStatus("ACTIVE");
-                orm.setDgftFlag("F");
-                orm.setDgftStatus("VALIDATED");
-                orm.setMasterDetailStatus("MSG_PUSH_SUCCESS");
-            }
+            boolean needsUpdate = ormRecords.stream()
+                    .anyMatch(orm -> !"VALIDATED".equals(orm.getDgftStatus()));
 
-            ormMasterRepo.saveAll(ormRecords);
-            totalUpdated += ormRecords.size();
+            if (needsUpdate) {
+                for (DgftOrmMaster orm : ormRecords) {
+                    orm.setFlag("P");
+                    orm.setStatus("ACTIVE");
+                    orm.setDgftFlag("F");
+                    orm.setDgftStatus("VALIDATED");
+                    orm.setMasterDetailStatus("MSG_PUSH_SUCCESS");
+                }
+
+                ormMasterRepo.saveAll(ormRecords);
+                totalUpdated += ormRecords.size();
+            }
+        }
+
+        // Step 3: Find message masters that are fully processed or failed at DGFT (Instruction 6)
+        List<DgftOrmMessageMaster> finalizedMasters = new ArrayList<>();
+        finalizedMasters.addAll(messageMasterRepo.findByStatus("MSG_PUSH_FULLY_PROCESSED"));
+        finalizedMasters.addAll(messageMasterRepo.findByStatus("MSG_PUSH_PROCESS_FAILED"));
+
+        for (DgftOrmMessageMaster master : finalizedMasters) {
+            List<DgftOrmMessageDetail> details =
+                    detailRepo.findByDgftOrmMessageMasterId(master.getId());
+
+            for (DgftOrmMessageDetail detail : details) {
+                List<DgftOrmMaster> ormRecords =
+                        ormMasterRepo.findByBankUniqueTransactionId(master.getUniqueTxId());
+
+                DgftOrmMaster orm = ormRecords.stream()
+                        .filter(o -> o.getOrmNumber().equals(detail.getOrmNumber()))
+                        .findFirst()
+                        .orElse(null);
+
+                if (orm != null) {
+                    String expectedDgftStatus = "PROCESSED".equals(detail.getStatus()) ? "PROCESSED" : "FAILED";
+                    if (!expectedDgftStatus.equals(orm.getDgftStatus())) {
+                        if ("PROCESSED".equals(detail.getStatus())) {
+                            orm.setFlag("A");
+                            orm.setDgftStatus("PROCESSED");
+                        } else {
+                            orm.setFlag("F");
+                            orm.setDgftStatus("FAILED");
+                            orm.setErrorCodes(detail.getDgftErrorCodes());
+                            orm.setRemarks(detail.getDgftErrorDetails());
+                        }
+
+                        if ("CANCELLED".equals(orm.getStatus())) {
+                            orm.setDgftFlag("C");
+                        } else {
+                            orm.setStatus("ACTIVE");
+                            orm.setDgftFlag("F");
+                        }
+                        orm.setMasterDetailStatus(master.getStatus());
+                        ormMasterRepo.save(orm);
+                        totalUpdated++;
+                    }
+                }
+            }
         }
 
         return totalUpdated;

@@ -3,6 +3,7 @@ package com.htc.dgft.config;
 import com.htc.dgft.scheduler.DgftOrmPushJob;
 import com.htc.dgft.scheduler.DgftApiPushJob;
 import com.htc.dgft.scheduler.DgftEnquiryJob;
+import com.htc.dgft.scheduler.DgftProcessedStatusJob;
 import org.quartz.*;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -64,6 +65,25 @@ public class QuartzConfig {
                 .forJob(enquiryJobDetail)
                 .withIdentity("dgftEnquiryTrigger", "dgftGroup")
                 .withSchedule(CronScheduleBuilder.cronSchedule("0 0 1 * * ?")) // Daily at 1:00 AM
+                .build();
+    }
+
+    // Processed status check (Step 5)
+    @Bean
+    public JobDetail processedStatusJobDetail() {
+        return JobBuilder.newJob(DgftProcessedStatusJob.class)
+                .withIdentity("dgftProcessedStatusJob", "dgftGroup")
+                .storeDurably()
+                .build();
+    }
+
+    // Trigger for Processed status check
+    @Bean
+    public Trigger processedStatusTrigger(JobDetail processedStatusJobDetail) {
+        return TriggerBuilder.newTrigger()
+                .forJob(processedStatusJobDetail)
+                .withIdentity("dgftProcessedStatusTrigger", "dgftGroup")
+                .withSchedule(CronScheduleBuilder.cronSchedule("0/30 * * * * ?"))
                 .build();
     }
 }
